@@ -1,0 +1,119 @@
+name: NovaPay CI — Per-Service Build & Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.filter.outputs.changes }}
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-depth: 0  # Full history needed for version comparison
+
+      - uses: dorny/paths-filter@v2
+        id: filter
+        with:
+          filters: |
+            account-service:     'services/account-service/**'
+            admin-service:       'services/admin-service/**'
+            fx-service:          'services/fx-service/**'
+            ledger-service:      'services/ledger-service/**'
+            payroll-service:     'services/payroll-service/**'
+            transaction-service: 'services/transaction-service/**'
+            shared:              'shared/**'
+
+  build-and-test:
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.services != '[]' && needs.detect-changes.outputs.services != '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: ${{ fromJSON(needs.detect-changes.outputs.services) }}
+      fail-fast: true   # Block merge if ANY service fails
+
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 18
+        uses: actions/setup-node@v3
+        with:
+          node-version: 18
+
+      - name: Install shared dependencies
+        run: cd shared && npm install
+
+      - name: Run Shared Tests
+        if: ${{ matrix.service == 'shared' }}
+        run: cd shared && npm test --if-present
+
+      - name: Install service dependencies
+        if: ${{ matrix.service != 'shared' }}
+        run: |
+          cd services/${{ matrix.service }}
+          npm install
+
+      - name: Run Service Tests
+        if: ${{ matrix.service != 'shared' }}
+        run: |
+          cd services/${{ matrix.service }}
+          npm test --if-present
+
+      # ----------------------------------------------------------------
+      # Version Bump Enforcement
+      # Blocks merge if the service version in package.json was not
+      # incremented compared to the base branch (main).
+      # ----------------------------------------------------------------
+      - name: Enforce Version Bump
+        if: ${{ matrix.service != 'shared' && github.event_name == 'pull_request' }}
+        run: |
+          SERVICE=${{ matrix.service }}
+          CURRENT_VERSION=$(node -p "require('./services/$SERVICE/package.json').version")
+          
+          # Fetch the base branch version
+          git fetch origin ${{ github.base_ref }} --depth=1
+          BASE_VERSION=$(git show origin/${{ github.base_ref }}:services/$SERVICE/package.json 2>/dev/null | node -p "JSON.parse(require('fs').readFileSync('/dev/stdin','utf8')).version" || echo "0.0.0")
+          
+          echo "Base version:    $BASE_VERSION"
+          echo "Current version: $CURRENT_VERSION"
+          
+          if [ "$CURRENT_VERSION" = "$BASE_VERSION" ]; then
+            echo "❌ ERROR: Version in services/$SERVICE/package.json was not bumped."
+            echo "   Current: $CURRENT_VERSION | Base: $BASE_VERSION"
+            echo "   A version bump (patch/minor/major) is required alongside any code change."
+            exit 1
+          fi
+          
+          echo "✅ Version bump verified: $BASE_VERSION → $CURRENT_VERSION"
+
+      - name: Extract Version
+        if: ${{ matrix.service != 'shared' }}
+        id: get_version
+        run: |
+          VERSION=$(node -p "require('./services/${{ matrix.service }}/package.json').version")
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "Service: ${{ matrix.service }} | Version: $VERSION"
+
+      - name: Build Docker Image
+        if: ${{ matrix.service != 'shared' }}
+        run: |
+          docker build \
+            --build-arg SERVICE_NAME=${{ matrix.service }} \
+            -t novapay/${{ matrix.service }}:${{ env.VERSION }} \
+            -t novapay/${{ matrix.service }}:latest \
+            -f Dockerfile .
+          echo "✅ Built novapay/${{ matrix.service }}:${{ env.VERSION }}"
+
+      # Optionally push to registry on main branch merges
+      # - name: Push Docker Image
+      #   if: ${{ github.ref == 'refs/heads/main' && matrix.service != 'shared' }}
+      #   run: |
+      #     docker push novapay/${{ matrix.service }}:${{ env.VERSION }}
+      #     docker push novapay/${{ matrix.service }}:latest

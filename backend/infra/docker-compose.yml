@@ -1,0 +1,168 @@
+
+services:
+  redis:
+    image: redis:7.0-alpine
+    ports:
+      - "6379:6379"
+
+  # ----------------------------------------------------------------
+  # Observability Stack
+  # ----------------------------------------------------------------
+  jaeger:
+    image: jaegertracing/all-in-one:1.54
+    ports:
+      - "16686:16686"   # Jaeger UI
+      - "4317:4317"     # OTLP gRPC
+      - "4318:4318"     # OTLP HTTP (used by services)
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+
+  prometheus:
+    build:
+      context: ./prometheus
+      dockerfile: Dockerfile
+    ports:
+      - "9090:9090"
+
+
+  grafana:
+    build:
+      context: ./grafana
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=novapay_admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    depends_on:
+      - prometheus
+
+  # ----------------------------------------------------------------
+  # Microservices
+  # ----------------------------------------------------------------
+  ledger-service:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: ledger-service
+    environment:
+      - PORT=4001
+      - MONGODB_URI=mongodb+srv://rabbanixx:Programming@cluster0.nbrodly.mongodb.net/novapay_ledger?retryWrites=true&w=majority&appName=Cluster0
+      - SERVICE_NAME=ledger-service
+      - NODE_ENV=production
+      - NODE_PATH=/app/shared/node_modules
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318/v1/traces
+    depends_on:
+      - redis
+      - jaeger
+
+  account-service:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: account-service
+    environment:
+      - PORT=4002
+      - MONGODB_URI=mongodb+srv://rabbanixx:Programming@cluster0.nbrodly.mongodb.net/novapay_account?retryWrites=true&w=majority&appName=Cluster0
+      - SERVICE_NAME=account-service
+      - NODE_ENV=production
+      - NODE_PATH=/app/shared/node_modules
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318/v1/traces
+    depends_on:
+      - redis
+      - jaeger
+
+  fx-service:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: fx-service
+    environment:
+      - PORT=4003
+      - MONGODB_URI=mongodb+srv://rabbanixx:Programming@cluster0.nbrodly.mongodb.net/novapay_fx?retryWrites=true&w=majority&appName=Cluster0
+      - SERVICE_NAME=fx-service
+      - NODE_ENV=production
+      - NODE_PATH=/app/shared/node_modules
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318/v1/traces
+    depends_on:
+      - redis
+      - jaeger
+
+  transaction-service:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: transaction-service
+    environment:
+      - PORT=4000
+      - MONGODB_URI=mongodb+srv://rabbanixx:Programming@cluster0.nbrodly.mongodb.net/novapay_transaction?retryWrites=true&w=majority&appName=Cluster0
+      - SERVICE_NAME=transaction-service
+      - NODE_ENV=production
+      - NODE_PATH=/app/shared/node_modules
+      - ACCOUNT_SERVICE_URL=http://account-service:4002
+      - LEDGER_SERVICE_URL=http://ledger-service:4001
+      - FX_SERVICE_URL=http://fx-service:4003
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318/v1/traces
+    depends_on:
+      - redis
+      - account-service
+      - ledger-service
+      - fx-service
+      - jaeger
+
+  payroll-service:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: payroll-service
+    environment:
+      - PORT=4004
+      - MONGODB_URI=mongodb+srv://rabbanixx:Programming@cluster0.nbrodly.mongodb.net/novapay_payroll?retryWrites=true&w=majority&appName=Cluster0
+      - SERVICE_NAME=payroll-service
+      - NODE_ENV=production
+      - NODE_PATH=/app/shared/node_modules
+      - REDIS_URL=redis://redis:6379
+      - TRANSACTION_SERVICE_URL=http://transaction-service:4000
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318/v1/traces
+    depends_on:
+      - redis
+      - transaction-service
+      - jaeger
+
+  admin-service:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: admin-service
+    environment:
+      - PORT=4005
+      - SERVICE_NAME=admin-service
+      - NODE_ENV=production
+      - NODE_PATH=/app/shared/node_modules
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318/v1/traces
+    depends_on:
+      - transaction-service
+      - prometheus
+
+  gateway:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    depends_on:
+      - transaction-service
+      - account-service
+      - ledger-service
+      - fx-service
+      - payroll-service
+
+networks:
+  default:
+    name: novapay_network

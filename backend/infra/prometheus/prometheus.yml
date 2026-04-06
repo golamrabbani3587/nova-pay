@@ -1,0 +1,42 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - "alerts.yml"
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+scrape_configs:
+  - job_name: 'novapay-admin-service'
+    static_configs:
+      - targets: ['admin-service:4005']
+    metrics_path: /metrics
+
+  - job_name: 'novapay-transaction-service'
+    static_configs:
+      - targets: ['transaction-service:4000']
+    metrics_path: /metrics
+
+  - job_name: 'novapay-account-service'
+    static_configs:
+      - targets: ['account-service:4002']
+    metrics_path: /metrics
+
+  - job_name: 'novapay-ledger-service'
+    static_configs:
+      - targets: ['ledger-service:4001']
+    metrics_path: /metrics
+
+  - job_name: 'novapay-fx-service'
+    static_configs:
+      - targets: ['fx-service:4003']
+    metrics_path: /metrics
+
+  - job_name: 'novapay-payroll-service'
+    static_configs:
+      - targets: ['payroll-service:4004']
+    metrics_path: /metrics

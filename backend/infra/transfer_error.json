@@ -1,0 +1,1 @@
+{"error":"Transaction failed","details":"Transaction validation failed: idempotencyKey: Path `idempotencyKey` is required."}

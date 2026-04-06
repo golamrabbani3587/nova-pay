@@ -1,0 +1,30 @@
+account-service-1  | [Tracing] OpenTelemetry initialized for service: account-service
+account-service-1  | (node:1) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+account-service-1  | (Use `node --trace-deprecation ...` to show where the warning was created)
+account-service-1  | (node:1) [MONGODB DRIVER] Warning: useNewUrlParser is a deprecated option: useNewUrlParser has no effect since Node.js Driver version 4.0.0 and will be removed in the next major version
+account-service-1  | (node:1) [MONGODB DRIVER] Warning: useUnifiedTopology is a deprecated option: useUnifiedTopology has no effect since Node.js Driver version 4.0.0 and will be removed in the next major version
+account-service-1  | {"level":30,"time":"2026-04-06T12:12:46.335Z","service":"account-service","msg":"MongoDB Connected successfully"}
+account-service-1  | {"level":30,"time":"2026-04-06T12:12:46.345Z","service":"account-service","msg":"Account Service running on port 4002"}
+account-service-1  | [Tracing] OpenTelemetry initialized for service: account-service
+account-service-1  | (node:1) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+account-service-1  | (Use `node --trace-deprecation ...` to show where the warning was created)
+account-service-1  | (node:1) [MONGODB DRIVER] Warning: useNewUrlParser is a deprecated option: useNewUrlParser has no effect since Node.js Driver version 4.0.0 and will be removed in the next major version
+account-service-1  | (node:1) [MONGODB DRIVER] Warning: useUnifiedTopology is a deprecated option: useUnifiedTopology has no effect since Node.js Driver version 4.0.0 and will be removed in the next major version
+account-service-1  | {"level":30,"time":"2026-04-06T12:16:44.337Z","service":"account-service","msg":"MongoDB Connected successfully"}
+account-service-1  | {"level":30,"time":"2026-04-06T12:16:44.346Z","service":"account-service","msg":"Account Service running on port 4002"}
+account-service-1  | [Tracing] OpenTelemetry initialized for service: account-service
+account-service-1  | (node:1) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+account-service-1  | (Use `node --trace-deprecation ...` to show where the warning was created)
+account-service-1  | (node:1) [MONGODB DRIVER] Warning: useNewUrlParser is a deprecated option: useNewUrlParser has no effect since Node.js Driver version 4.0.0 and will be removed in the next major version
+account-service-1  | (node:1) [MONGODB DRIVER] Warning: useUnifiedTopology is a deprecated option: useUnifiedTopology has no effect since Node.js Driver version 4.0.0 and will be removed in the next major version
+account-service-1  | {"level":30,"time":"2026-04-06T12:17:05.167Z","service":"account-service","msg":"MongoDB Connected successfully"}
+account-service-1  | {"level":30,"time":"2026-04-06T12:17:05.180Z","service":"account-service","msg":"Account Service running on port 4002"}
+account-service-1  | Registration error: TypeError: (responseType ?? responses_1.MongoDBResponse).make is not a function
+account-service-1  |     at Connection.sendWire (/app/shared/node_modules/mongodb/lib/cmap/connection.js:258:80)
+account-service-1  |     at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+account-service-1  |     at async Connection.sendCommand (/app/shared/node_modules/mongodb/lib/cmap/connection.js:291:24)
+account-service-1  |     at async Connection.command (/app/shared/node_modules/mongodb/lib/cmap/connection.js:334:26)
+account-service-1  |     at async Server.command (/app/shared/node_modules/mongodb/lib/sdam/server.js:194:29)
+account-service-1  |     at async tryOperation (/app/shared/node_modules/mongodb/lib/operations/execute_operation.js:213:32)
+account-service-1  |     at async executeOperation (/app/shared/node_modules/mongodb/lib/operations/execute_operation.js:78:16)
+account-service-1  |     at async Collection.insertOne (/app/shared/node_modules/mongodb/lib/collection.js:154:16)

@@ -1,0 +1,63 @@
+groups:
+  - name: novapay_critical_alerts
+    rules:
+      # ============================================================
+      # CRITICAL: Ledger invariant violation — money created/destroyed
+      # A nonzero count means the double-entry rule has been broken.
+      # ============================================================
+      - alert: LedgerInvariantViolation
+        expr: novapay_ledger_invariant_violations_total > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CRITICAL: Ledger invariant violation detected"
+          description: "The double-entry ledger invariant has been violated. Debits do not equal credits. Money may have been created or destroyed. Immediate investigation required. Violations: {{ $value }}"
+
+      # ============================================================
+      # HIGH: Transaction failure rate too high
+      # ============================================================
+      - alert: HighTransactionFailureRate
+        expr: rate(novapay_transaction_throughput_total{status="FAILED"}[5m]) / rate(novapay_transaction_throughput_total[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: high
+        annotations:
+          summary: "High transaction failure rate (>5%)"
+          description: "More than 5% of transactions are failing in the last 5 minutes. Current rate: {{ $value | humanizePercentage }}"
+
+      # ============================================================
+      # HIGH: API latency p95 > 2 seconds
+      # ============================================================
+      - alert: HighApiLatency
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 2
+        for: 2m
+        labels:
+          severity: high
+        annotations:
+          summary: "API p95 latency exceeds 2 seconds"
+          description: "p95 latency is {{ $value }}s. SLA breach imminent."
+
+      # ============================================================
+      # MEDIUM: Transaction throughput drops to near zero
+      # ============================================================
+      - alert: LowTransactionThroughput
+        expr: rate(novapay_transaction_throughput_total[5m]) < 0.1
+        for: 5m
+        labels:
+          severity: medium
+        annotations:
+          summary: "Transaction throughput near zero"
+          description: "Less than 0.1 transactions/second in the last 5 minutes. Service may be degraded."
+
+      # ============================================================
+      # HIGH: FX quote expiry failures (stale rate risk)
+      # ============================================================
+      - alert: FxQuoteExpiredErrors
+        expr: rate(novapay_fx_quote_expired_total[5m]) > 0.1
+        for: 1m
+        labels:
+          severity: high
+        annotations:
+          summary: "FX quotes expiring frequently"
+          description: "Clients are attempting to use expired FX quotes. Rate: {{ $value }}/s. Check client retry logic."
